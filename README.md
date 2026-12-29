@@ -1,79 +1,52 @@
-*********************************************************************************
-# Getting Started
+# NTT DATA Payment Services for OpenCart (OTSv2)
 
-Download the above repository and copy contents of folders "admin" and "catalog" inside your opencart setup. If you are on linux, you can use below commands:
+Payment extension for OpenCart 4.1 using the OTSv2 `ORDER_API`.
 
-```
+## Payment flow
 
-  rsync -a /<path_to_current_directory>/upload/admin/ /<path_to_opencart_setup>/admin/
-  rsync -a /<path_to_current_direcrtory>/upload/catalog /<path_to_opencart_setup>/catalog/
+1. The customer clicks **Confirm Order** at checkout.
+2. The extension requests an OAuth2 access token (merchant ID and client secret).
+3. It encrypts the order with AES-256-GCM and posts it to the Order API.
+4. The returned `orderId` opens AtomCheckout as `atomTokenId`.
+5. The gateway posts `encData` back to the store. The extension decrypts it, checks the order, merchant and amount, and updates the order status. Status code `OTS0000` means paid.
 
- ```
+## Requirements
 
- for opencart 4.x:
- Download the above repository and copy contents of "extension" containing "admin" and "catalog" folders to your opencart setup "extension" folder. If you are on linux, you can use below commands:
+- OpenCart 4.1.x (developed against 4.1.0.4)
+- PHP 8.1 or later with `curl`, `openssl` and `zip`
+- Merchant ID, client secret, product ID, API URLs and encryption keys from NTT DATA Payment Services
+- The INR currency
 
- ```
-  rsync -a /<path_to_current_directory>/upload/extension/ /<path_to_opencart_setup>/extension/
- ```
+## Install
 
+1. Build the package: `php build.php` creates `dist/nttdatapay.ocmod.zip`. Keep that file name; OpenCart uses it as the extension folder name.
+2. Admin > Extensions > Installer: upload the zip, then click **Install** on its row.
+3. Admin > Extensions > Extensions > Payments: click **Install** on *NTT DATA Payment Services (OTSv2)*, then **Edit**.
+4. Enter your credentials and URLs, set Status to on, and save.
 
-- Go to your opencart admin console
+## Store settings
 
-- Click on Extensions link, present on left-hand side naviation
+- **Currency:** add INR under System > Localisation > Currencies. The payment method is shown only when the customer's currency is INR.
+- **Mobile number:** under System > Settings > your store > Option, enable and require Telephone. The gateway needs it.
 
-- Choose Payments from the drop down
+## Upgrading from the previous kit
 
-- Go to "NTT DATA Payment Services India" row and click on "plus" sign to install it
+The previous kit used the `AUTH` API and was copied into `extension/opencart`. Uninstall it under Payments and delete its `nttdatapay` files from that folder. Request and response hash keys are no longer used.
 
-- Once installed, click on edit icon to provide the configuration values
+## Going live
 
-## 🪙 Set Currency to INR
+- Get the production OAuth URL, Order API URL, Checkout JS URL and keys, and set Mode to **Production**.
+- Serve the store over HTTPS.
+- Turn Debug Log off.
 
-To enable **Indian Rupee (INR)** as your store currency:
+## Troubleshooting
 
- 1. Log in to your **OpenCart Admin Dashboard**  
- 2. Navigate to **System → Localisation → Currencies**  
- 3. Add or Edit the **INR (Indian Rupee)** currency  
- 4. Set **Value = 1.000000** (if INR is your default currency)  
- 5. Save the changes  
- 6. Go to **System → Settings → Local**  
- 7. Set **Default Currency** to **INR**
+Errors are written to `system/storage/logs/nttdatapay.log`.
 
----
-
-## 📱 Add Mobile Number / Phone Field in Checkout
-
-To display and make the **telephone number** required during checkout:
-
- 1. Go to **Admin → System → Settings**  
- 2. Choose your store and click **Edit**  
- 3. Open the **Option** tab  
- 4. Scroll to the **Account** section  
- 5. Enable both:
-   - ✅ **Telephone Display**
-   - ✅ **Telephone Required**
-
-> This ensures the customer’s mobile number is captured during the checkout process.
-
----
-
-## 🧹 Clear Cache After Configuration
-
-After saving your merchant or checkout settings:
-
- 1. Navigate to your **Admin Dashboard**  
- 2. Click the **Developer Settings (gear icon)** on the top-right corner  
- 3. Under **Theme Cache** and **SASS Cache**, click **Clear**
-
-> 🧠 Clearing cache ensures all configuration changes are applied properly.
-
----
-
-### 🆘 Need Help?
-
-For support or further assistance, reach out to your payment provider or administrator.
-
----
-
-**© 2025 NTTDATAPAY – Secure Payments for Smarter Businesses**
+| Symptom | Check |
+|---|---|
+| Payment method not shown | Currency is INR, status is on, geo zone matches |
+| `Connection failed: SSL certificate problem` | `curl.cainfo` in `php.ini` points to a current CA bundle |
+| `HTTP 401` | Merchant ID and client secret |
+| `Decryption failed` | Request and response keys are correct and not swapped |
+| `Amount mismatch` | The order total changed after checkout started |
